@@ -75,7 +75,10 @@ struct WebColumnView: NSViewRepresentable {
               const buttons = [...document.querySelectorAll('[role="button"], button')];
               const newPosts = buttons.find(element => {
                 const text = (element.innerText || element.getAttribute('aria-label') || '').trim();
-                return /(?:show|view|表示).*(?:new|件の)?\s*(?:posts?|ポスト|ツイート)/i.test(text);
+                const english = /(?:show|view).*(?:new\s+)?posts?/i.test(text);
+                const japanese = /(?:\d+|[０-９]+)?\s*件の(?:ポスト|ツイート)を表示/.test(text)
+                  || /新しい(?:ポスト|ツイート)を表示/.test(text);
+                return english || japanese;
               });
               if (newPosts) { newPosts.click(); return 'new-posts'; }
 
