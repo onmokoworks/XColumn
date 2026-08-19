@@ -93,7 +93,8 @@ struct WebColumnView: NSViewRepresentable {
               }
               // Never move the timeline while the user is reading older posts.
               const scroller = document.scrollingElement;
-              if (scroller && scroller.scrollTop > 80) return 'postponed-reading';
+              if (window.__xcolumnIsReadingOlderPosts
+                  || (scroller && scroller.scrollTop > 80)) return 'postponed-reading';
 
               // X often queues new posts behind a banner. Prefer that over navigation.
               const buttons = [...document.querySelectorAll('[role="button"], button')];
@@ -144,7 +145,38 @@ struct WebColumnView: NSViewRepresentable {
             let instantNewPosts = #"""
             (() => {
               if (window.__xcolumnNewPostsObserver) return;
+              window.__xcolumnScrollDepth = 0;
+              window.__xcolumnLastDownScroll = 0;
+              window.__xcolumnIsReadingOlderPosts = false;
+
+              const updateReadingState = (depth) => {
+                if (Number.isFinite(depth)) window.__xcolumnScrollDepth = Math.max(0, depth);
+                const recentlyScrolledDown = Date.now() - window.__xcolumnLastDownScroll < 30000;
+                window.__xcolumnIsReadingOlderPosts = window.__xcolumnScrollDepth > 80
+                  || recentlyScrolledDown;
+              };
+              window.addEventListener('wheel', event => {
+                if (event.deltaY > 0) window.__xcolumnLastDownScroll = Date.now();
+                const target = event.target instanceof Element
+                  ? event.target.closest('[data-testid="primaryColumn"]')
+                  : null;
+                updateReadingState(target?.scrollTop ?? document.scrollingElement?.scrollTop ?? window.scrollY);
+                clearTimeout(window.__xcolumnReadingTimer);
+                window.__xcolumnReadingTimer = setTimeout(
+                  () => updateReadingState(window.__xcolumnScrollDepth), 30100
+                );
+              }, { capture: true, passive: true });
+              window.addEventListener('scroll', event => {
+                const target = event.target === document
+                  ? document.scrollingElement
+                  : event.target;
+                updateReadingState(target?.scrollTop ?? window.scrollY);
+              }, { capture: true, passive: true });
+
               const findAndClick = () => {
+                if (window.__xcolumnIsReadingOlderPosts) return;
+                const active = document.activeElement;
+                if (active && active.matches('input, textarea, [contenteditable="true"]')) return;
                 const buttons = [...document.querySelectorAll('[role="button"], button')];
                 const target = buttons.find(element => {
                   const text = (element.innerText || element.getAttribute('aria-label') || '').trim();

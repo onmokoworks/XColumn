@@ -11,7 +11,8 @@ A native macOS proof of concept for viewing several X timelines side by side.
 - Per-column automatic soft refresh (15–300 seconds)
 - Refresh postponement while typing, reading older posts, or while the app is hidden
 - Automatic activation of X's queued “new posts” banner when available
-- Immediate DOM monitoring for “N posts” banners (no refresh-timer wait)
+- Immediate DOM monitoring for “N posts” banners while at the timeline top
+- Automatic-update suspension while scrolling or reading older posts
 - Double-click the top toolbar to zoom or restore the window
 - Per-column back and start-page buttons
 - Automatic restoration of each column's last visited URL after relaunch
