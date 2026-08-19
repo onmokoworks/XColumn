@@ -6,6 +6,10 @@ struct WebColumnView: NSViewRepresentable {
     let refreshInterval: TimeInterval
     let autoRefresh: Bool
     let reloadToken: UUID
+    let backToken: UUID
+    let homeToken: UUID
+    let homeURL: String
+    let onNavigationChange: (String, Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> WKWebView {
@@ -17,12 +21,14 @@ struct WebColumnView: NSViewRepresentable {
         webView.allowsMagnification = true
         webView.customUserAgent = Self.desktopUserAgent
         context.coordinator.webView = webView
+        context.coordinator.onNavigationChange = onNavigationChange
         context.coordinator.requestedURL = urlString
         load(urlString, in: webView)
         context.coordinator.configureTimer(interval: refreshInterval, enabled: autoRefresh)
         return webView
     }
     func updateNSView(_ webView: WKWebView, context: Context) {
+        context.coordinator.onNavigationChange = onNavigationChange
         if context.coordinator.requestedURL != urlString {
             context.coordinator.requestedURL = urlString
             load(urlString, in: webView)
@@ -30,6 +36,15 @@ struct WebColumnView: NSViewRepresentable {
         if context.coordinator.reloadToken != reloadToken {
             context.coordinator.reloadToken = reloadToken
             context.coordinator.softRefresh()
+        }
+        if context.coordinator.backToken != backToken {
+            context.coordinator.backToken = backToken
+            if webView.canGoBack { webView.goBack() }
+        }
+        if context.coordinator.homeToken != homeToken {
+            context.coordinator.homeToken = homeToken
+            context.coordinator.requestedURL = homeURL
+            load(homeURL, in: webView)
         }
         context.coordinator.configureTimer(interval: refreshInterval, enabled: autoRefresh)
     }
@@ -48,7 +63,16 @@ struct WebColumnView: NSViewRepresentable {
         var timerInterval: TimeInterval = 0
         var timerEnabled = false
         var reloadToken = UUID()
+        var backToken = UUID()
+        var homeToken = UUID()
         var requestedURL: String?
+        var onNavigationChange: ((String, Bool) -> Void)?
+
+        private func reportNavigation(_ webView: WKWebView, url: URL?) {
+            guard let value = url?.absoluteString else { return }
+            requestedURL = value
+            onNavigationChange?(value, webView.canGoBack)
+        }
 
         func configureTimer(interval: TimeInterval, enabled: Bool) {
             guard interval != timerInterval || enabled != timerEnabled else { return }
@@ -99,10 +123,15 @@ struct WebColumnView: NSViewRepresentable {
             webView.evaluateJavaScript(script) { [weak webView] _, error in if error != nil { webView?.reload() } }
         }
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            requestedURL = webView.url?.absoluteString
+            reportNavigation(webView, url: webView.url)
+        }
+        func webView(_ webView: WKWebView,
+                     decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+            reportNavigation(webView, url: navigationAction.request.url)
+            return .allow
         }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            requestedURL = webView.url?.absoluteString
+            reportNavigation(webView, url: webView.url)
             let css = """
             (() => {
               if (document.getElementById('xcolumn-mac-style')) return;
@@ -112,6 +141,32 @@ struct WebColumnView: NSViewRepresentable {
             })();
             """
             webView.evaluateJavaScript(css)
+            let instantNewPosts = #"""
+            (() => {
+              if (window.__xcolumnNewPostsObserver) return;
+              const findAndClick = () => {
+                const buttons = [...document.querySelectorAll('[role="button"], button')];
+                const target = buttons.find(element => {
+                  const text = (element.innerText || element.getAttribute('aria-label') || '').trim();
+                  return /(?:\d+|[０-９]+|〜|~)?\s*件の(?:ポスト|ツイート)を表示/.test(text)
+                    || /新しい(?:ポスト|ツイート)を表示/.test(text)
+                    || /(?:show|view).*(?:new\s+)?posts?/i.test(text);
+                });
+                if (target) target.click();
+              };
+              let queued = false;
+              window.__xcolumnNewPostsObserver = new MutationObserver(() => {
+                if (queued) return;
+                queued = true;
+                requestAnimationFrame(() => { queued = false; findAndClick(); });
+              });
+              window.__xcolumnNewPostsObserver.observe(document.body, {
+                childList: true, subtree: true, characterData: true
+              });
+              findAndClick();
+            })();
+            """#
+            webView.evaluateJavaScript(instantNewPosts)
         }
     }
 }

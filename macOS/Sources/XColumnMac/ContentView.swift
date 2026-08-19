@@ -36,6 +36,9 @@ private struct ColumnView: View {
     @State private var reloadToken = UUID()
     @State private var showingSettings = false
     @State private var isDropTarget = false
+    @State private var canGoBack = false
+    @State private var backToken = UUID()
+    @State private var homeToken = UUID()
 
     init(column: ColumnConfiguration) { _draft = State(initialValue: column) }
 
@@ -48,6 +51,13 @@ private struct ColumnView: View {
                     .contentShape(Rectangle())
                     .draggable(draft.id.uuidString)
                     .help("Drag to reorder this column")
+                Button { backToken = UUID() } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(.plain)
+                    .disabled(!canGoBack)
+                    .help("Go back")
+                Button { homeToken = UUID() } label: { Image(systemName: "house") }
+                    .buttonStyle(.plain)
+                    .help("Go to this column's start page")
                 Text(draft.title).font(.subheadline.bold()).lineLimit(1)
                 Spacer()
                 if draft.autoRefresh {
@@ -78,7 +88,15 @@ private struct ColumnView: View {
             }
             Divider()
             WebColumnView(urlString: draft.url, refreshInterval: draft.refreshInterval,
-                          autoRefresh: draft.autoRefresh, reloadToken: reloadToken)
+                          autoRefresh: draft.autoRefresh, reloadToken: reloadToken,
+                          backToken: backToken, homeToken: homeToken,
+                          homeURL: draft.homeURL ?? draft.url) { url, backAvailable in
+                canGoBack = backAvailable
+                if draft.url != url {
+                    draft.url = url
+                    store.updateCurrentURL(id: draft.id, url: url)
+                }
+            }
         }
         .overlay(alignment: .leading) {
             if isDropTarget {
@@ -101,6 +119,7 @@ private struct ColumnView: View {
                 Text("\(Int(draft.refreshInterval))s").monospacedDigit()
             }
             Button("Apply") {
+                draft.homeURL = draft.url
                 store.update(draft); reloadToken = UUID(); showingSettings = false
             }
         }
