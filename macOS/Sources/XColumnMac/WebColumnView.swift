@@ -60,14 +60,39 @@ struct WebColumnView: NSViewRepresentable {
         }
         @MainActor func softRefresh() {
             guard let webView, !webView.isLoading else { return }
-            let script = """
+            let script = #"""
             (() => {
-              const links = ['[data-testid="AppTabBar_Home_Link"]','a[href="/home"]','[aria-label="Home"]'];
-              const button = links.map(s => document.querySelector(s)).find(Boolean);
-              if (button && location.pathname === '/home') { button.click(); return 'clicked'; }
+              if (document.hidden) return 'postponed-hidden';
+              const active = document.activeElement;
+              if (active && (active.matches('input, textarea, [contenteditable="true"]'))) {
+                return 'postponed-input';
+              }
+              // Never move the timeline while the user is reading older posts.
+              const scroller = document.scrollingElement;
+              if (scroller && scroller.scrollTop > 80) return 'postponed-reading';
+
+              // X often queues new posts behind a banner. Prefer that over navigation.
+              const buttons = [...document.querySelectorAll('[role="button"], button')];
+              const newPosts = buttons.find(element => {
+                const text = (element.innerText || element.getAttribute('aria-label') || '').trim();
+                return /(?:show|view|表示).*(?:new|件の)?\s*(?:posts?|ポスト|ツイート)/i.test(text);
+              });
+              if (newPosts) { newPosts.click(); return 'new-posts'; }
+
+              // Clicking the current X navigation item performs X's soft refresh without
+              // destroying the WebView, cookies, or current DOM like a full reload would.
+              const path = location.pathname.replace(/\/$/, '') || '/home';
+              const currentLink = document.querySelector(`a[href="${path}"]`);
+              if (currentLink) { currentLink.click(); return 'navigation'; }
+
+              if (location.hostname.endsWith('x.com') || location.hostname.endsWith('twitter.com')) {
+                document.dispatchEvent(new KeyboardEvent('keydown', { key: '.', code: 'Period', bubbles: true }));
+                document.dispatchEvent(new KeyboardEvent('keyup', { key: '.', code: 'Period', bubbles: true }));
+                return 'period';
+              }
               location.reload(); return 'reloaded';
             })();
-            """
+            """#
             webView.evaluateJavaScript(script) { [weak webView] _, error in if error != nil { webView?.reload() } }
         }
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {

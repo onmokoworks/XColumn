@@ -8,7 +8,9 @@ A native macOS proof of concept for viewing several X timelines side by side.
 - Shared, persistent X login and cookies
 - Home, Notifications, and Explore defaults
 - Add, remove, reorder, and configure columns
-- Per-column automatic refresh (15–300 seconds)
+- Per-column automatic soft refresh (15–300 seconds)
+- Refresh postponement while typing, reading older posts, or while the app is hidden
+- Automatic activation of X's queued “new posts” banner when available
 - Lightweight X layout CSS for narrow columns
 
 ## Run
