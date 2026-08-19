@@ -1,0 +1,27 @@
+# XColumn Mac prototype
+
+A native macOS proof of concept for viewing several X timelines side by side.
+
+## Current scope
+
+- Multiple persistent `WKWebView` columns
+- Shared, persistent X login and cookies
+- Home, Notifications, and Explore defaults
+- Add, remove, reorder, and configure columns
+- Per-column automatic refresh (15–300 seconds)
+- Lightweight X layout CSS for narrow columns
+
+## Run
+
+Requires macOS 14 or later and Xcode 16 or later.
+
+```sh
+cd macOS
+./build-app.sh
+open ".build/XColumn Mac.app"
+```
+
+Log into X in one column. The session is stored by WebKit and shared by all columns.
+
+This prototype intentionally does not yet include Chrome extensions, profiles,
+the Windows updater, or Win32 window snapping.

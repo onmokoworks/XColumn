@@ -1,0 +1,80 @@
+import SwiftUI
+
+struct ContentView: View {
+    @EnvironmentObject private var store: ColumnStore
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "rectangle.split.3x1").font(.title2)
+                Text("XColumn Mac").font(.headline)
+                Text("Prototype").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button { store.addColumn() } label: { Label("Add column", systemImage: "plus") }
+            }
+            .padding(.horizontal, 14).frame(height: 46)
+            Divider()
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 1) {
+                    ForEach(store.columns) { column in
+                        ColumnView(column: column).frame(width: 390).environmentObject(store)
+                        Divider()
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ColumnView: View {
+    @EnvironmentObject private var store: ColumnStore
+    @State private var draft: ColumnConfiguration
+    @State private var reloadToken = UUID()
+    @State private var showingSettings = false
+
+    init(column: ColumnConfiguration) { _draft = State(initialValue: column) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(draft.title).font(.subheadline.bold()).lineLimit(1)
+                Spacer()
+                if draft.autoRefresh {
+                    Image(systemName: "arrow.clockwise").foregroundStyle(.green)
+                        .help("Refreshes every \(Int(draft.refreshInterval)) seconds")
+                }
+                Button { reloadToken = UUID() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.plain).help("Refresh now")
+                Button { showingSettings.toggle() } label: { Image(systemName: "gearshape") }
+                    .buttonStyle(.plain).popover(isPresented: $showingSettings) { settings }
+                Menu {
+                    Button("Move left") { store.moveColumn(id: draft.id, by: -1) }
+                    Button("Move right") { store.moveColumn(id: draft.id, by: 1) }
+                    Divider()
+                    Button("Remove column", role: .destructive) { store.removeColumn(id: draft.id) }
+                } label: { Image(systemName: "ellipsis") }
+                .menuStyle(.borderlessButton).frame(width: 20)
+            }
+            .padding(.horizontal, 10).frame(height: 40)
+            Divider()
+            WebColumnView(urlString: draft.url, refreshInterval: draft.refreshInterval,
+                          autoRefresh: draft.autoRefresh, reloadToken: reloadToken)
+        }
+    }
+
+    private var settings: some View {
+        Form {
+            TextField("Title", text: $draft.title)
+            TextField("URL", text: $draft.url)
+            Toggle("Auto refresh", isOn: $draft.autoRefresh)
+            HStack {
+                Text("Interval")
+                Slider(value: $draft.refreshInterval, in: 15...300, step: 15)
+                Text("\(Int(draft.refreshInterval))s").monospacedDigit()
+            }
+            Button("Apply") {
+                store.update(draft); reloadToken = UUID(); showingSettings = false
+            }
+        }
+        .padding().frame(width: 340)
+    }
+}
