@@ -38,6 +38,16 @@ final class ColumnStore: ObservableObject {
         guard columns.indices.contains(destination) else { return }
         columns.swapAt(current, destination)
     }
+    func moveColumn(id: UUID, before targetID: UUID) {
+        guard id != targetID,
+              let source = columns.firstIndex(where: { $0.id == id }) else { return }
+        let moved = columns.remove(at: source)
+        guard let destination = columns.firstIndex(where: { $0.id == targetID }) else {
+            columns.insert(moved, at: source)
+            return
+        }
+        columns.insert(moved, at: destination)
+    }
     func update(_ column: ColumnConfiguration) {
         guard let index = columns.firstIndex(where: { $0.id == column.id }) else { return }
         columns[index] = column

@@ -11,7 +11,12 @@ struct ContentView: View {
                 Spacer()
                 Button { store.addColumn() } label: { Label("Add column", systemImage: "plus") }
             }
-            .padding(.horizontal, 14).frame(height: 46)
+            .padding(.horizontal, 14)
+            .frame(height: 46)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+                NSApp.keyWindow?.zoom(nil)
+            }
             Divider()
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 1) {
@@ -30,12 +35,19 @@ private struct ColumnView: View {
     @State private var draft: ColumnConfiguration
     @State private var reloadToken = UUID()
     @State private var showingSettings = false
+    @State private var isDropTarget = false
 
     init(column: ColumnConfiguration) { _draft = State(initialValue: column) }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.secondary)
+                    .padding(4)
+                    .contentShape(Rectangle())
+                    .draggable(draft.id.uuidString)
+                    .help("Drag to reorder this column")
                 Text(draft.title).font(.subheadline.bold()).lineLimit(1)
                 Spacer()
                 if draft.autoRefresh {
@@ -54,10 +66,27 @@ private struct ColumnView: View {
                 } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).frame(width: 20)
             }
-            .padding(.horizontal, 10).frame(height: 40)
+            .padding(.horizontal, 10)
+            .frame(height: 40)
+            .contentShape(Rectangle())
+            .dropDestination(for: String.self) { items, _ in
+                guard let value = items.first, let sourceID = UUID(uuidString: value) else { return false }
+                store.moveColumn(id: sourceID, before: draft.id)
+                return true
+            } isTargeted: { targeted in
+                isDropTarget = targeted
+            }
             Divider()
             WebColumnView(urlString: draft.url, refreshInterval: draft.refreshInterval,
                           autoRefresh: draft.autoRefresh, reloadToken: reloadToken)
+        }
+        .overlay(alignment: .leading) {
+            if isDropTarget {
+                Rectangle()
+                    .fill(Color.accentColor)
+                    .frame(width: 4)
+                    .allowsHitTesting(false)
+            }
         }
     }
 

@@ -7,10 +7,11 @@ A native macOS proof of concept for viewing several X timelines side by side.
 - Multiple persistent `WKWebView` columns
 - Shared, persistent X login and cookies
 - Home, Notifications, and Explore defaults
-- Add, remove, reorder, and configure columns
+- Add, remove, configure, and drag-handle reorder columns
 - Per-column automatic soft refresh (15–300 seconds)
 - Refresh postponement while typing, reading older posts, or while the app is hidden
 - Automatic activation of X's queued “new posts” banner when available
+- Double-click the top toolbar to zoom or restore the window
 - Lightweight X layout CSS for narrow columns
 
 ## Run
